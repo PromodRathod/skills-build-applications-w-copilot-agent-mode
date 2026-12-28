@@ -28,22 +28,22 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 ## Implementation decisions
 
-Record your plan here before editing code.
+Keep each tier responsible for its own concerns. Preserve the existing relative `/api` client and Vite proxy; do not expose the API port or add authentication.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Keep route-specific rendering in React components and API access in the shared client. Each capability should render API data and expose accessible loading, empty, and error states.
+- Logic tier decision: Keep HTTP parsing, validation, status codes, and response shapes in the Express API/service layer. Return deliberate 4xx responses for invalid input or unknown users rather than allowing cast errors to become 500s.
+- Data tier decision: Define required fields and sensible defaults in the Mongoose schemas, including an empty default for team members. Keep seed operations idempotent and preserve unrelated records and memberships.
+- Activity tracking approach: Accept `userId`, `teamId`, `type`, and positive `minutes`; validate ID shape and confirm both references exist before creating a record. Store the references, type, and minutes with computed points and an occurrence timestamp.
+- Team management approach: List and create teams through the API, preserving submitted names and mascots and supporting member references. Reject a missing name with `400`.
+- Leaderboard approach: Aggregate activity points by team, sort highest total first, and return `teamName`, `totalPoints`, and sequential 1-based ranks.
+- Workout suggestions approach: Find the user by email, use their fitness goal and recent activity to select a matching workout, and include a reason. Return a deliberate 4xx when no user matches.
 
 ## Test plan
 
-Record the commands you run and what each failure means.
+Run contract tests data-first, then API, then frontend; build each tier after its focused tests. A contract-test failure indicates the corresponding behavior or response shape is incomplete or incorrect. Build failures indicate type-check or production compilation errors.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+- Data tier: `npm run test:data --prefix octofit-tracker/backend` — checks schema requirements/defaults and idempotent seeding. Baseline run: 4 failed, 1 passed; the failures were missing required-field validation.
+- API: `npm run test:api --prefix octofit-tracker/backend` — checks activity/team validation and persistence, leaderboard aggregation, and workout recommendations. Baseline run: 4 failed; activity/team POSTs returned `501`, the leaderboard was empty, and suggestions lacked a reason.
+- Frontend: `npm test --prefix octofit-tracker/frontend` — checks API-backed rendering and accessible loading, empty, and error states. Baseline run: 15 failed; capability views did not render the expected data or states, and the workouts view did not request suggestions.
+- Backend build: `npm run build --prefix octofit-tracker/backend` — verifies backend TypeScript compilation and types. Not run in the baseline.
+- Frontend build: `npm run build --prefix octofit-tracker/frontend` — verifies frontend type-checking and Vite production compilation. Not run in the baseline.
